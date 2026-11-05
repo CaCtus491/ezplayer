@@ -348,6 +348,13 @@ wsBroadcaster.setClientMessageHandler((msg) => {
         void run.catch((err) => {
             console.error('[server-worker] playerCommand failed:', err);
         });
+    } else if (msg.type === 'wandPose') {
+        // Display-only passthrough: straight into the broadcast state so the
+        // 3D preview can draw it. Deliberately does NOT touch the player --
+        // an external tracker must never be able to influence playback.
+        // Arrives at ~20Hz; set() coalesces per key, so a slow or backpressured
+        // viewer drops intermediate poses rather than queueing them.
+        wsBroadcaster.set('wandPose', msg.data);
     } else if (msg.type === 'settings') {
         void applyPlaybackSettings(msg.settings as PlaybackSettings).catch((err) => {
             console.error('[server-worker] settings failed:', err);

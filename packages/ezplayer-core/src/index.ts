@@ -57,6 +57,7 @@ export type {
     ElectHomeServerRequest,
     ElectHomeServerResponse,
     FullPlayerState,
+    WandPose,
     CloudFileKind,
     CloudFileStatus,
     CloudFileEntry,

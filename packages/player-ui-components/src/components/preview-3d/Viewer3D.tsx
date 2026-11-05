@@ -14,6 +14,9 @@ import { getGammaFromModelConfiguration } from './pointShaders';
 import { HouseMesh } from './HouseMesh';
 import { ImagePlane } from './ImagePlane';
 import { MovingHeadBeams } from './MovingHeadBeams';
+import { WandBeam } from './WandBeam';
+import { WandDebugOverlay, wandDebugEnabledFromUrl } from './WandDebugOverlay';
+import type { WandPose } from '@ezplayer/ezplayer-core';
 import type { MhFixtureInfo } from 'xllayoutcalcs';
 import type { AssetResolver } from '../../services/assetResolver';
 
@@ -44,6 +47,12 @@ export interface Viewer3DProps {
      */
     assetResolver?: AssetResolver;
     movingHeadFixtures?: MhFixtureInfo[];
+    /** Live wand pose pushed in over the WS by an external tracker. Display
+     *  only; absent on every surface that doesn't have a wand. */
+    wandPose?: WandPose;
+    /** Show the wand pipeline diagnostic. Defaults to whether the URL asks for
+     *  it (`?wandDebug=1`), so it can be enabled without a rebuild. */
+    showWandDebug?: boolean;
     backgroundBrightness?: number; // 0-100, affects background images only
     brightnessMultiplier?: number; // 0-200, slider multiplier to apply to view object brightness
     pixelSizeMultiplier?: number; // Multiplier for pixel size (from settings)
@@ -840,6 +849,7 @@ function SceneContent({
     frameServerUrl,
     assetResolver,
     movingHeadFixtures,
+    wandPose,
     backgroundBrightness: _backgroundBrightness,
     brightnessMultiplier,
     pixelSizeMultiplier,
@@ -869,6 +879,7 @@ function SceneContent({
      */
     assetResolver?: AssetResolver;
     movingHeadFixtures?: MhFixtureInfo[];
+    wandPose?: WandPose;
     backgroundBrightness?: number;
     brightnessMultiplier?: number;
     pixelSizeMultiplier?: number;
@@ -1281,6 +1292,11 @@ function SceneContent({
             {movingHeadFixtures && movingHeadFixtures.length > 0 && (
                 <MovingHeadBeams fixtures={movingHeadFixtures} liveData={liveData} />
             )}
+
+            {/* Live magic-wand pointing ray. Mounted unconditionally so the
+                beam can fade itself in and out as poses arrive and go stale,
+                rather than popping in with a remount on the first packet. */}
+            <WandBeam pose={wandPose} />
         </>
     );
 }
@@ -1301,6 +1317,8 @@ export const Viewer3D: React.FC<Viewer3DProps> = ({
     frameServerUrl,
     assetResolver,
     movingHeadFixtures,
+    wandPose,
+    showWandDebug = wandDebugEnabledFromUrl(),
     backgroundBrightness = 100,
     brightnessMultiplier = 100,
     pixelSizeMultiplier = 1.0,
@@ -1549,6 +1567,7 @@ export const Viewer3D: React.FC<Viewer3DProps> = ({
                             frameServerUrl={frameServerUrl}
                             assetResolver={assetResolver}
                             movingHeadFixtures={movingHeadFixtures}
+                            wandPose={wandPose}
                             backgroundBrightness={backgroundBrightness}
                             brightnessMultiplier={brightnessMultiplier}
                             pixelSizeMultiplier={pixelSizeMultiplier}
@@ -1562,6 +1581,9 @@ export const Viewer3D: React.FC<Viewer3DProps> = ({
                         <RenderBridge onRegister={onRenderHandle} />
                         {showStats && <Stats />}
                     </Canvas>
+                    {/* Sibling of the Canvas, not a child: it's DOM, and R3F
+                        would try to reconcile it as a three.js object inside. */}
+                    <WandDebugOverlay visible={showWandDebug} />
                 </Box>
             )}
         </Box>

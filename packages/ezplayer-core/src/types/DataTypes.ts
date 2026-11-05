@@ -1082,6 +1082,31 @@ export interface AutoUpdateOpsState {
 }
 
 /// Player full state & websocket sync
+/** Live pose of a magic wand, for display in the 3D preview.
+ *
+ *  Pushed in over the client WebSocket by an external process (see
+ *  christmas.wandserver), NOT produced by the player itself. Coordinates are
+ *  already in xLights preview world space, so the player needs no knowledge of
+ *  whatever positioning system produced them.
+ *
+ *  Direction is a unit vector rather than angles because the sender has
+ *  already resolved its own calibration and frame conventions; the preview
+ *  should not have to care how it was derived. */
+export type WandPose = {
+    /** Wand tip position, xLights world units. */
+    pos: { x: number; y: number; z: number };
+    /** Unit vector along the pointing direction, xLights world axes. */
+    dir: { x: number; y: number; z: number };
+    /** Sender clock, ms. Used to age out a stale pose when the wand goes away. */
+    t: number;
+    /** Gesture phase, e.g. 'idle' | 'tracking' | 'armed' | 'cast'. Drives colour. */
+    phase?: string;
+    /** Reported heading accuracy in degrees; widens the beam cone. */
+    headingAccDeg?: number;
+    /** True when the sender's position is a bench constant, not a real fix. */
+    fake?: boolean;
+};
+
 export type FullPlayerState = {
     showFolder?: string;
     sequences?: SequenceRecord[];
@@ -1111,6 +1136,7 @@ export type FullPlayerState = {
     viewerStats?: ViewerStatsSummary;
     /** Extra link tiles for the Settings screen (--settings-link). */
     settingsLinks?: SettingsLink[];
+    wandPose?: WandPose;
 };
 
 /**
@@ -1299,7 +1325,11 @@ export type PlayerClientWebSocketMessage =
     | { type: 'updateCommand'; cmd: UpdateCommand }
     // App-global settings verbs. Fire and forget; results flow back via the
     // broadcast `appSettings` state.
-    | { type: 'appSettingsCommand'; cmd: AppSettingsCommand };
+    | { type: 'appSettingsCommand'; cmd: AppSettingsCommand }
+    /** Live wand pose from an external tracker; re-broadcast to all viewers
+     *  so the 3D preview can draw the beam. Display only -- it must never
+     *  affect playback. */
+    | { type: 'wandPose'; data: WandPose };
 
 /// Cloud check-in (lightweight heartbeat + command pickup)
 

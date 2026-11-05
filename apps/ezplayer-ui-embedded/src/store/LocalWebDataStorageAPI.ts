@@ -37,6 +37,7 @@ import {
     setPStatus,
     setScheduledPlaylists,
     setSequenceData,
+    wandPoseFeed,
 } from '@ezplayer/player-ui-components';
 import { wsService } from '../services/websocket';
 
@@ -129,6 +130,12 @@ export class LocalWebDataStorageAPI implements DataStorageAPI {
             }
             if (data.settingsLinks !== undefined) {
                 dispatch(settingsLinksActions.setSettingsLinks(data.settingsLinks));
+            }
+            if (data.wandPose !== undefined) {
+                // Deliberately not a redux dispatch: poses land at ~20Hz and
+                // only the 3D beam cares, so they go into an out-of-React feed
+                // that WandBeam samples in its render loop instead.
+                wandPoseFeed.set(data.wandPose);
             }
         });
 
