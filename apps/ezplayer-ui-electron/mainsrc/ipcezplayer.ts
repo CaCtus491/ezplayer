@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { ezpVersions } from '../versions.js';
 
 import * as path from 'path';
+import { CLOUD_SEQUENCES_SUBDIR, moveRootCloudFiles } from './data/cloud-sequences-dir.js';
 import * as crypto from 'crypto';
 
 import { BrowserWindow, ipcMain } from 'electron';
@@ -397,7 +398,7 @@ async function saveInstalledFiles(): Promise<void> {
     return ledgerSaveInFlight;
 }
 
-/** Record the files a cloud install just promoted into the show folder root. A
+/** Record the files a cloud install just promoted into Sequences/cloud/. A
  *  re-render lands at a new versioned path, so its predecessor stops being referenced
  *  by any record and the next sweep reclaims it — no superseded bookkeeping needed. */
 function trackInstalledFiles(record: SequenceRecord): void {
@@ -432,6 +433,21 @@ function referencedFileSet(): Set<string> {
         if (p) keep.add(p);
     }
     return keep;
+}
+
+/** Older builds installed cloud files in the show folder root. Move them into
+ *  Sequences/cloud/ and repoint the records and the GC ledger. Runs at load, before
+ *  playback and the cloud worker see the sequence list. */
+async function moveCloudFilesOutOfRoot(showFolder: string): Promise<void> {
+    const ledger = new Set(installedFiles.map((e) => e.path));
+    const { changed, moved } = await moveRootCloudFiles(showFolder, curSequences, ledger, (m) =>
+        console.warn(`[cloud-move] ${m}`),
+    );
+    if (moved.size === 0) return;
+    for (const e of installedFiles) e.path = moved.get(e.path) ?? e.path;
+    await saveSequencesAPI(showFolder, curSequences);
+    await saveInstalledFiles();
+    console.log(`[cloud-move] moved ${moved.size} files for ${changed} sequences into ${CLOUD_SEQUENCES_SUBDIR}`);
 }
 
 async function runGcSweep(): Promise<void> {
@@ -825,6 +841,7 @@ async function loadShowData(showFolder: string, forceRestart?: boolean) {
     await loadNetworkPolicies(showFolder);
 
     curSequences = await loadSequencesAPI(showFolder);
+    await moveCloudFilesOutOfRoot(showFolder);
     // Derived audio is disposable; rebuild whatever is missing (recipe bump, deleted
     // files) in the background.
     void reconcileDerivedAudio(curSequences.filter((s) => !s.deleted).map(derivedAudioItem), showFolder);
