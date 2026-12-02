@@ -1937,6 +1937,15 @@ export class PlayerRunState {
         return this.stack.length;
     }
 
+    /** True when a request queued now would start straight away rather than at the
+     *  end of the current song: nothing is on, or what is on lets others cut in
+     *  immediately (`preferHardCutIn`, e.g. an idle loop). Callers that fetch
+     *  requests from outside use it to fetch them now instead of near the song end. */
+    get acceptsRequestNow(): boolean {
+        const st = this.#stackTop;
+        return !st || !!st.item.preferHardCutIn;
+    }
+
     /** True when there is live, imminent, or queued playback that a rebuild would disrupt. */
     get isPlaying() {
         return this.stack.length > 0 || !!this.immediateItem || this.interactiveQueue.length > 0;
