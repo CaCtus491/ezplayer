@@ -774,7 +774,9 @@ function sendRemoteUpdate() {
     const items = remotePlaylistItems(rfStat.playlist);
     //emitInfo(`Set RF Now Playlists ${JSON.stringify(items)}`);
     if (items) setRFPlaylist(items);
-    if (now_playing) {
+    // Ask near the end of the song, unless what is on lets a request cut in now
+    // (nothing on, or an idle loop that allows it): then ask every few seconds.
+    if (now_playing && !foregroundPlayerRunState.acceptsRequestNow) {
         const diff = (now_playing.until ?? 0) - foregroundPlayerRunState.currentTime;
         if (diff >= 3000 && diff < 4000) {
             //emitInfo("Initiate while-playing RF check");
@@ -1023,7 +1025,9 @@ function sendEzvcUpdate() {
         setEzvcPlaylist(songs);
     }
 
-    if (now_playing) {
+    // Same timing as Remote Falcon: near the song end, or every few seconds when a
+    // request would start straight away.
+    if (now_playing && !foregroundPlayerRunState.acceptsRequestNow) {
         const diff = (now_playing.until ?? 0) - foregroundPlayerRunState.currentTime;
         if (diff >= 3000 && diff < 4000) {
             sendEzvcInitiateCheck();
