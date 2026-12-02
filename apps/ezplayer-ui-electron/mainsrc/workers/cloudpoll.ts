@@ -29,6 +29,7 @@ import {
 } from '@ezplayer/ezplayer-core';
 import type { CloudPollInMessage, CloudPollOutMessage, CloudWorkerTuning } from './cloudpolltypes';
 import { collectReferencedAssets } from '../data/layoutAssets.js';
+import { cloudSequencesDir } from '../data/cloud-sequences-dir.js';
 import { FSEQReaderAsync } from '@ezplayer/epp';
 import { canonicalIdTags, crc32, generateNodeFingerprint, parseAudioTags } from 'audiofile';
 import { trustSystemCAs } from '../trustSystemCAs.js';
@@ -1315,7 +1316,7 @@ async function downloadOne(entry: CloudSeqManifestEntry, pf: PendingFile): Promi
         suggestedFilename = body.filename;
     }
 
-    // Stage under .ezplayer/cloud/<vseq_id>/, then promote to show folder root. Every
+    // Stage under .ezplayer/cloud/<vseq_id>/, then promote to Sequences/cloud/. Every
     // path component runs through sanitizePathComponent so URL-encoded characters and
     // Windows-illegal chars (`:` etc.) don't escape into directory traversal or rename
     // failures.
@@ -1415,9 +1416,11 @@ async function downloadOne(entry: CloudSeqManifestEntry, pf: PendingFile): Promi
         }
     }
 
-    // Promote: copy/move into show folder root with a stable filename.
+    // Promote: copy/move into the cloud sequences folder with a stable filename.
     const activeName = activeFilenameForKind(pf.kind, entry, correctedName, pf.file_time);
-    const activePath = path.join(showFolder, activeName);
+    const activeDir = cloudSequencesDir(showFolder);
+    await fsp.mkdir(activeDir, { recursive: true });
+    const activePath = path.join(activeDir, activeName);
     try {
         await fsp.rename(stageFinal, activePath);
     } catch {
@@ -1498,7 +1501,7 @@ function activeFilenameForKind(
     fallback: string,
     file_time?: number,
 ): string {
-    // Active file lives in show folder root with a name keyed by vseq_id PLUS file_time.
+    // Active file lives in Sequences/cloud/ with a name keyed by vseq_id PLUS file_time.
     // The version suffix means a new install never overwrites a file that's currently
     // being read by playback — it lands at a new path; the old file is orphaned and
     // cleaned up later by the gc sweep when the player is idle.
