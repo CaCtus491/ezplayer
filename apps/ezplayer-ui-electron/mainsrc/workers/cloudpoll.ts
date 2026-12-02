@@ -29,7 +29,7 @@ import {
 } from '@ezplayer/ezplayer-core';
 import type { CloudPollInMessage, CloudPollOutMessage, CloudWorkerTuning } from './cloudpolltypes';
 import { collectReferencedAssets } from '../data/layoutAssets.js';
-import { cloudSequencesDir } from '../data/cloud-sequences-dir.js';
+import { cloudSequencesDir, withCloudTag } from '../data/cloud-sequences-dir.js';
 import { FSEQReaderAsync } from '@ezplayer/epp';
 import { canonicalIdTags, crc32, generateNodeFingerprint, parseAudioTags } from 'audiofile';
 import { trustSystemCAs } from '../trustSystemCAs.js';
@@ -1619,7 +1619,7 @@ async function buildSequenceRecord(
         },
         updatedAt: Date.now(),
     };
-    return next;
+    return withCloudTag(next);
 }
 
 // -- layout fetch -------------------------------------------------------------

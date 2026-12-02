@@ -10,6 +10,17 @@ export function cloudSequencesDir(showFolder: string): string {
     return path.join(showFolder, CLOUD_SEQUENCES_SUBDIR);
 }
 
+/** Song tag that marks sequences installed by the cloud sync. */
+export const CLOUD_TAG = 'Cloud';
+
+/** Tag a cloud song with CLOUD_TAG the first time it is built. Only a record whose
+ *  tags were never set gets it, so a user who removes the tag (leaving `[]`) keeps
+ *  it removed. */
+export function withCloudTag(rec: SequenceRecord): SequenceRecord {
+    if (rec.settings?.tags) return rec;
+    return { ...rec, settings: { ...(rec.settings ?? {}), tags: [CLOUD_TAG] } };
+}
+
 const CLOUD_KINDS = ['fseq', 'audio', 'thumb'] as const;
 
 export interface CloudMoveResult {

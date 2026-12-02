@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { SequenceRecord } from '@ezplayer/ezplayer-core';
-import { CLOUD_SEQUENCES_SUBDIR, moveRootCloudFiles } from './cloud-sequences-dir.js';
+import { CLOUD_SEQUENCES_SUBDIR, CLOUD_TAG, moveRootCloudFiles, withCloudTag } from './cloud-sequences-dir.js';
 
 let show: string;
 const dest = () => path.join(show, CLOUD_SEQUENCES_SUBDIR);
@@ -119,5 +119,20 @@ describe('moveRootCloudFiles', () => {
         const r = await moveRootCloudFiles(show, seqs, new Set([fseq]));
         expect(r.moved.size).toBe(0);
         expect(seqs[0].files!.fseq).toBe(fseq);
+    });
+});
+
+describe('withCloudTag', () => {
+    it('tags a record whose tags were never set, keeping other settings', () => {
+        const r = withCloudTag({ ...rec('s1', {}), settings: { volume_adj: 3 } });
+        expect(r.settings).toEqual({ volume_adj: 3, tags: [CLOUD_TAG] });
+        expect(withCloudTag(rec('s2', {})).settings?.tags).toEqual([CLOUD_TAG]);
+    });
+
+    it('leaves existing tags alone, including an empty list the user cleared', () => {
+        const cleared = { ...rec('s1', {}), settings: { tags: [] } };
+        expect(withCloudTag(cleared)).toBe(cleared);
+        const mine = { ...rec('s2', {}), settings: { tags: ['Show Control'] } };
+        expect(withCloudTag(mine).settings?.tags).toEqual(['Show Control']);
     });
 });
