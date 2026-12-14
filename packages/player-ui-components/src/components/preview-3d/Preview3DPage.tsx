@@ -40,6 +40,7 @@ export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea,
                     showList={false}
                     showControls={false}
                     initialViewpoint={view ?? 'default'}
+                    fov={45}
                     frameServerUrl={url}
                     liveData={liveData}
                     compact={compressed}

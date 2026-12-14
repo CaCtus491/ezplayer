@@ -63,6 +63,8 @@ export interface Viewer3DProps {
     fillContainer?: boolean;
     /** Force OrbitControls (the trackpad/touch variant) regardless of input detection. */
     forceOrbitControls?: boolean;
+    /** Vertical field of view in degrees (xLights draws 3D at 45). */
+    fov?: number;
     /** Stop the r3f frameloop; frames render only via `PreviewRenderHandle.renderFrame`.
      *  Used for deterministic offline rendering (video export). */
     renderOnDemand?: boolean;
@@ -966,6 +968,15 @@ function SceneContent({
         if (ctrl.syncFromCamera) {
             ctrl.syncFromCamera();
         } else if (ctrl.update) {
+            // OrbitControls (touch screens) turns the camera to face its target on update(), and
+            // the target is still the previous view's. Put it on the restored line of sight first,
+            // at the saved target's distance, or the restored camera is re-aimed.
+            const dir = new THREE.Vector3();
+            camera.getWorldDirection(dir);
+            const dist = cameraState.target
+                ? camera.position.distanceTo(new THREE.Vector3(...cameraState.target))
+                : 0;
+            ctrl.target.copy(camera.position).addScaledVector(dir, dist > 1 ? dist : 100);
             ctrl.update();
         }
 
@@ -1331,6 +1342,7 @@ export const Viewer3D: React.FC<Viewer3DProps> = ({
     onGetCurrentCameraState,
     fillContainer = false,
     forceOrbitControls = false,
+    fov = 75,
     renderOnDemand = false,
     glAttributes,
     onRenderHandle,
@@ -1525,7 +1537,7 @@ export const Viewer3D: React.FC<Viewer3DProps> = ({
                             height: '100%',
                         }}
                     >
-                        <PerspectiveCamera makeDefault position={[5, 5, 5]} fov={75} near={0.1} far={FAR_PLANE} />
+                        <PerspectiveCamera makeDefault position={[5, 5, 5]} fov={fov} near={0.1} far={FAR_PLANE} />
                         {isTouchOnly || forceOrbitControls ? (
                             <OrbitControls
                                 makeDefault
