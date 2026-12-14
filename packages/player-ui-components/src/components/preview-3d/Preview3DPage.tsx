@@ -15,9 +15,11 @@ export interface Preview3DPageProps {
     title: string;
     statusArea: React.ReactNode[];
     compressed?: boolean;
+    /** Only the 3D view filling the window: no header, frame, model list or controls (`?bare=1`). */
+    bare?: boolean;
 }
 
-export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea, compressed = false }) => {
+export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea, compressed = false, bare = false }) => {
     const theme = useTheme<ExtendedTheme>();
     const showDirectory = useSelector((state: RootState) => state.auth.showDirectory);
 
@@ -28,6 +30,22 @@ export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea,
         compressed,
         resetKey: showDirectory,
     });
+
+    if (bare) {
+        return (
+            <Box sx={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <Preview3D
+                    showList={false}
+                    showControls={false}
+                    frameServerUrl={url}
+                    liveData={liveData}
+                    compact={compressed}
+                    previewSettingsStorageKey={PREVIEW_3D_PAGE_STORAGE_KEY}
+                    defaultViewMode="3d"
+                />
+            </Box>
+        );
+    }
 
     return (
         <Box

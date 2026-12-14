@@ -73,6 +73,9 @@ declare global {
 
 const isKiosk = window.__EZPLAYER_MODE__ === 'kiosk';
 
+/** `/preview-3d?bare=1`: only the 3D view, without the sidebar or page header (for embedding, e.g. a wall panel). */
+const isBare = new URLSearchParams(window.location.search).get('bare') === '1';
+
 /** Routes excluded in kiosk mode. */
 const KIOSK_HIDDEN_ROUTES = new Set<string>([
     ROUTES.SONGS,
@@ -281,6 +284,9 @@ const allMenuRoutes: MenuRoute[] = [
 const menuRoutes: MenuRoute[] = isKiosk ? allMenuRoutes.filter((r) => !KIOSK_HIDDEN_ROUTES.has(r.path)) : allMenuRoutes;
 
 const routes: RouteObject[] = [
+    ...(isBare
+        ? [{ path: ROUTES.PREVIEW_3D, element: <Preview3DPage title="Show View" statusArea={[]} compressed bare /> }]
+        : []),
     {
         path: '',
         element: <SidebarLayout menuItems={menuRoutes} />,
@@ -289,7 +295,7 @@ const routes: RouteObject[] = [
                 index: true,
                 element: <Navigate to={ROUTES.PLAYER} replace />,
             },
-            ...toRouteChildren(menuRoutes),
+            ...toRouteChildren(isBare ? menuRoutes.filter((r) => r.path !== ROUTES.PREVIEW_3D) : menuRoutes),
         ],
     },
 ];
