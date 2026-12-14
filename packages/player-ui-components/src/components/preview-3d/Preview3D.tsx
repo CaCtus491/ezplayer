@@ -131,6 +131,8 @@ export interface Preview3DProps {
      * default 3D camera) instead of the view saved in this browser. Applied once, when the layout loads.
      */
     initialViewpoint?: string;
+    /** Vertical field of view of the 3D viewer in degrees (default 75; xLights uses 45). */
+    fov?: number;
     defaultViewMode?: ViewMode;
     pointSize?: number; // TODO This will come from models individually
     frameServerUrl?: string; // URL for the frame/model server, e.g., "http://localhost:3000"
@@ -204,6 +206,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({
     initialShowList = false,
     showControls = true,
     initialViewpoint,
+    fov,
     defaultViewMode = '3d',
     pointSize = 3.0,
     frameServerUrl,
@@ -1407,6 +1410,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({
                                     onAutoFitComplete={handleAutoFitComplete}
                                     cameraStateLoaded={cameraStateLoaded}
                                     onGetCurrentCameraState={handleGetCurrentCameraState3D}
+                                    fov={fov}
                                     fillContainer
                                     forceOrbitControls={preferOrbitControls}
                                     renderOnDemand={renderOnDemand}
