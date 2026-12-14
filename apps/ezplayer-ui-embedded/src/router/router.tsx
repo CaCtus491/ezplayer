@@ -75,6 +75,8 @@ const isKiosk = window.__EZPLAYER_MODE__ === 'kiosk';
 
 /** `/preview-3d?bare=1`: only the 3D view, without the sidebar or page header (for embedding, e.g. a wall panel). */
 const isBare = new URLSearchParams(window.location.search).get('bare') === '1';
+/** With `bare=1`, `view=<name>` opens on that 3D viewpoint of the layout (default: the layout's default 3D camera). */
+const bareView = new URLSearchParams(window.location.search).get('view') ?? 'default';
 
 /** Routes excluded in kiosk mode. */
 const KIOSK_HIDDEN_ROUTES = new Set<string>([
@@ -285,7 +287,7 @@ const menuRoutes: MenuRoute[] = isKiosk ? allMenuRoutes.filter((r) => !KIOSK_HID
 
 const routes: RouteObject[] = [
     ...(isBare
-        ? [{ path: ROUTES.PREVIEW_3D, element: <Preview3DPage title="Show View" statusArea={[]} compressed bare /> }]
+        ? [{ path: ROUTES.PREVIEW_3D, element: <Preview3DPage title="Show View" statusArea={[]} compressed bare view={bareView} /> }]
         : []),
     {
         path: '',
