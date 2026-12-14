@@ -104,6 +104,11 @@ export interface Preview3DProps {
     showList?: boolean;
     initialShowList?: boolean;
     showControls?: boolean;
+    /**
+     * Open on this 3D viewpoint of the layout (by name, case-insensitive; `default` = the layout's
+     * default 3D camera) instead of the view saved in this browser. Applied once, when the layout loads.
+     */
+    initialViewpoint?: string;
     defaultViewMode?: ViewMode;
     pointSize?: number; // TODO This will come from models individually
     frameServerUrl?: string; // URL for the frame/model server, e.g., "http://localhost:3000"
@@ -180,6 +185,7 @@ export const Preview3D: React.FC<Preview3DProps> = ({
     showList = false,
     initialShowList = false,
     showControls = true,
+    initialViewpoint,
     defaultViewMode = '3d',
     pointSize = 3.0,
     frameServerUrl,
@@ -793,6 +799,27 @@ export const Preview3D: React.FC<Preview3DProps> = ({
         setShouldAutoFit(false);
         setViewpointMenuAnchor(null);
     }, []);
+
+    // initialViewpoint: the camera comes from the URL, not from what this browser saved
+    // (an embedded page has its own storage and no controls to save a view with).
+    const initialViewpointDoneRef = useRef(false);
+    useEffect(() => {
+        if (!initialViewpoint || initialViewpointDoneRef.current || !layoutViewpoints) return;
+        const want = initialViewpoint.toLowerCase();
+        const vp =
+            want === 'default'
+                ? defaultViewpoint3D
+                : userViewpoints3D.find((v) => v.name.toLowerCase() === want) ??
+                  (defaultViewpoint3D?.name.toLowerCase() === want ? defaultViewpoint3D : undefined);
+        initialViewpointDoneRef.current = true;
+        if (!vp) {
+            console.warn(`[Preview3D] No 3D viewpoint named "${initialViewpoint}" in the layout`);
+            return;
+        }
+        modeChosenRef.current = true;
+        setViewMode('3d');
+        handleViewpointPick(vp);
+    }, [initialViewpoint, layoutViewpoints, defaultViewpoint3D, userViewpoints3D, handleViewpointPick]);
 
     // Close the viewpoint menu if the user switches out of 3D mode while it is open,
     // since the anchor button disappears and the floating menu would be orphaned.

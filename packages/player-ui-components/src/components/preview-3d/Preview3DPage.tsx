@@ -17,9 +17,11 @@ export interface Preview3DPageProps {
     compressed?: boolean;
     /** Only the 3D view filling the window: no header, frame, model list or controls (`?bare=1`). */
     bare?: boolean;
+    /** In bare mode, the layout viewpoint to open on (`default` = the layout's default 3D camera). */
+    view?: string;
 }
 
-export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea, compressed = false, bare = false }) => {
+export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea, compressed = false, bare = false, view }) => {
     const theme = useTheme<ExtendedTheme>();
     const showDirectory = useSelector((state: RootState) => state.auth.showDirectory);
 
@@ -37,6 +39,7 @@ export const Preview3DPage: React.FC<Preview3DPageProps> = ({ title, statusArea,
                 <Preview3D
                     showList={false}
                     showControls={false}
+                    initialViewpoint={view ?? 'default'}
                     frameServerUrl={url}
                     liveData={liveData}
                     compact={compressed}
