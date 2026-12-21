@@ -40,8 +40,6 @@
   .shape b { font-size: 22px; font-weight: 400; line-height: 1; }
   .shape.on { border-color: var(--accent); color: var(--text); }
 
-  .pill { flex: none; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .pill.go { border-color: var(--accent); color: var(--accent); }
 
   #stage { position: relative; }
   .pal { display: none; position: absolute; z-index: 5; padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--accent); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.55); text-align: center; }
@@ -88,9 +86,6 @@
 <div id="dock">
   <div class="row" id="colors"></div>
   <div class="row scroll" id="shapes"></div>
-  <div class="row">
-    <button class="pill go" id="done" style="display:none">&#10004; Done</button>
-  </div>
 </div>
 
 <script>
@@ -117,14 +112,19 @@
   // the bottom, with a page-only trunk below. "View" coordinates are that picture, in model pixel units.
   var TOP = 0.15, TRUNK = 0.1;
   function isFill() { return game.grid.shape === 'fill'; }
-  function viewH() { return isFill() ? H + H * TRUNK : H; }
+  // A cone tree has a space of its own above it for the star (larger than a decoration), and the tree starts
+  // where the star's lower points end; a matrix keeps its star painted on it at TOPPER_Y.
+  function starR() { return isFill() ? VW() * 0.09 : radius('medium'); }
+  function top0() { return isFill() ? 0.5 + starR() * 1.81 : 0; }   // the tree's first row in the view
+  function starAt() { return isFill() ? { x: VW() / 2, y: 0.5 + starR() } : toView(0.5, TOPPER_Y); }
+  function viewH() { return isFill() ? top0() + H + H * TRUNK : H; }
   // The picture's width: a cone's buffer is its circumference, so drawn as it is (W wide) the tree looks skinny;
   // its base is drawn at least WIDE of its height instead. A matrix keeps its own width.
   var WIDE = 0.6;
   function VW() { return isFill() ? Math.max(W, H * WIDE) : W; }
-  function rowWidth(vy) { return isFill() ? VW() * (TOP + (1 - TOP) * Math.min(1, Math.max(0, vy / H))) : W; }
-  function toView(x, y) { var vy = y * H, rw = rowWidth(vy); return { x: VW() / 2 + (x - 0.5) * rw, y: vy, s: rw / VW() }; }
-  function fromView(vx, vy) { return { x: 0.5 + (vx - VW() / 2) / rowWidth(vy), y: vy / H }; }
+  function rowWidth(vy) { return isFill() ? VW() * (TOP + (1 - TOP) * Math.min(1, Math.max(0, (vy - top0()) / H))) : W; }
+  function toView(x, y) { var vy = top0() + y * H, rw = rowWidth(vy); return { x: VW() / 2 + (x - 0.5) * rw, y: vy, s: rw / VW() }; }
+  function fromView(vx, vy) { return { x: 0.5 + (vx - VW() / 2) / rowWidth(vy), y: (vy - top0()) / H }; }
   function clamp01(v) { return Math.min(1, Math.max(0, v)); }
   var selected = null; // id of the ornament being edited, if any
   var dragging = false;
@@ -241,7 +241,6 @@
   function renderControls() {
     document.body.className = game.phase === 'off' ? 'off' : '';
     $('dock').className = selected !== null ? 'editing' : '';
-    $('done').style.display = selected !== null ? '' : 'none';
     mark($('colors'), pick.color);
     mark($('shapes'), pick.shape);
     renderPalette();
@@ -258,11 +257,11 @@
       rightPal.hide();
     } else { // nothing selected: the star's and the tree's own palettes
       leftPal.set('star', 'Star colour', game.starColor, function (c) { send({ type: 'starColor', color: c }); }, drawTopper);
-      var sv = toView(0.5, TOPPER_Y);
-      leftPal.place(sv.x, sv.y, radius('medium'));
+      var sv = starAt();
+      leftPal.place(sv.x, sv.y, starR(), true);
       rightPal.set('tree', 'Tree colour', game.treeColor, function (c) { send({ type: 'treeColor', color: c }); }, drawPixels);
       var tv = toView(0.57, 0.25);
-      rightPal.place(tv.x, tv.y, 0);
+      rightPal.place(tv.x, tv.y, 0, true);
     }
     $('treeShape').setAttribute('class', !d && !dragging && game.phase !== 'off' ? 'tsel' : '');
   }
@@ -277,7 +276,7 @@
     '#400040', '#400030', '#801080', '#800040', '#8080c0', '#ff80c0',
     '#ffffff', '#400080', '#8020ff', '#ff2080', '#ff40ff', '#ff80ff'
   ];
-  // A palette card in a top corner of the stage, joined to its object by a line. Tap the dot for the grid of colors.
+  // A palette card in a top corner of the stage, joined by a line to the decoration it colours. Tap the dot for the grid of colors.
   function palette(side) {
     var card = document.createElement('div'), title = document.createElement('h2'), dot = document.createElement('button'), grid = document.createElement('div');
     card.className = 'pal';
@@ -314,7 +313,7 @@
     };
     p.hide = function () { card.className = 'pal'; line.style.display = 'none'; end.style.display = 'none'; };
     // (ax, ay) is the object in model pixels; pad keeps the line's end off it.
-    p.place = function (ax, ay, pad) {
+    p.place = function (ax, ay, pad, noLine) {
       var st = $('stage').getBoundingClientRect(), ctm = svgEl.getScreenCTM();
       if (!ctm) return;
       if (p.open) { if (side === 'left') rightPal.open = false; else leftPal.open = false; }
@@ -328,7 +327,7 @@
       var ex = cx - (dx / len) * rr, ey = cy - (dy / len) * rr;
       line.setAttribute('x1', x1); line.setAttribute('y1', y1); line.setAttribute('x2', ex); line.setAttribute('y2', ey);
       end.setAttribute('cx', ex); end.setAttribute('cy', ey);
-      line.style.display = ''; end.style.display = '';
+      line.style.display = noLine ? 'none' : ''; end.style.display = noLine ? 'none' : '';   // the star's and tree's cards have no line
     };
     return p;
   }
@@ -352,7 +351,8 @@
     box.style.left = (st.width - bw) / 2 + 'px'; box.style.top = (st.height - bh) / 2 + 'px';
     svgEl.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
     var shape = $('treeShape');
-    if (isFill()) shape.setAttribute('points', (vw / 2 - rowWidth(0) / 2) + ',0 ' + (vw / 2 + rowWidth(0) / 2) + ',0 ' + vw + ',' + H + ' 0,' + H);
+    var t0 = top0(), w0 = rowWidth(t0);
+    if (isFill()) shape.setAttribute('points', (vw / 2 - w0 / 2) + ',' + t0 + ' ' + (vw / 2 + w0 / 2) + ',' + t0 + ' ' + vw + ',' + (t0 + H) + ' 0,' + (t0 + H));
     else shape.setAttribute('points', (W / 2) + ',' + (H * 0.1) + ' ' + (W * 0.9) + ',' + (H * 0.875) + ' ' + (W * 0.1) + ',' + (H * 0.875));
     drawn = '';
     drawPixels();
@@ -388,20 +388,20 @@
     var ctx = pix.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     for (var r = 0; r < H; r++) {
-      var rw = rowWidth(r + 0.5), x0 = Math.round((vw - rw) / 2 * unit), x1 = Math.round((vw + rw) / 2 * unit);
-      var y0 = Math.round(r * unit), y1 = Math.round((r + 1) * unit);
+      var t0 = top0(), rw = rowWidth(t0 + r + 0.5), x0 = Math.round((vw - rw) / 2 * unit), x1 = Math.round((vw + rw) / 2 * unit);
+      var y0 = Math.round((t0 + r) * unit), y1 = Math.round((t0 + r + 1) * unit);
       ctx.drawImage(src, 0, r, W, 1, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
     }
     if (isFill()) { // the trunk is only on the phone; the model ends at its last row
       ctx.fillStyle = '#603818';
-      ctx.fillRect(Math.round(vw * 0.44 * unit), Math.round(H * unit), Math.round(vw * 0.12 * unit), Math.round(H * TRUNK * unit));
+      ctx.fillRect(Math.round(vw * 0.44 * unit), Math.round((top0() + H) * unit), Math.round(vw * 0.12 * unit), Math.round(H * TRUNK * unit));
     }
   }
   // The star on top of the tree: always there, the same one the player paints.
   function drawTopper(color) {
-    var c = color || game.starColor, top = $('topper'), v = toView(0.5, TOPPER_Y);
-    top.setAttribute('transform', 'translate(' + v.x + ' ' + v.y + ') scale(' + radius('medium') + ')');
-    top.style.filter = 'drop-shadow(0 0 ' + glowPx(radius('medium')) + 'px ' + c + ')';
+    var c = color || game.starColor, top = $('topper'), v = starAt(), r = starR();
+    top.setAttribute('transform', 'translate(' + v.x + ' ' + v.y + ') scale(' + r + ')');
+    top.style.filter = 'drop-shadow(0 0 ' + glowPx(r) + 'px ' + c + ')';
     top.innerHTML = shapeSvg('star', c);
   }
 
@@ -540,7 +540,6 @@
     place(p.x, p.y);
   });
 
-  $('done').onclick = function () { selected = null; renderControls(); renderTree(); };
 
 
   buildControls();
