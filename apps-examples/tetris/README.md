@@ -21,4 +21,4 @@ volume, then Save. Until a model is chosen the game reports "not configured" and
 
 Open the instance page on a phone (LAN link or the cloud link, same page). Tap Start; the first player
 to start owns the game until it ends. Left and right move, the rotate button rotates, the down arrow hard
-drops; the Start button becomes Pause while you play. The best score is kept and shown on the page.
+drops; there is no pause: a game holds the matrix only while it is played. The best score is kept and shown on the page.

@@ -90,8 +90,8 @@
     el('message').className = status.phase === 'unconfigured' ? 'alert' : '';
     el('other').style.display = busy ? 'inline' : 'none';
     const playing = status.phase === 'playing';
-    el('start').textContent = !playing ? 'Start' : status.message === 'Paused' ? 'Resume' : 'Pause';
-    el('start').disabled = status.phase === 'unconfigured' || busy;
+    el('start').textContent = playing ? 'Playing' : 'Start';
+    el('start').disabled = status.phase === 'unconfigured' || playing;
     for (const b of document.querySelectorAll('button[data-type]')) b.disabled = !playing || !mine;
   }
 
@@ -105,10 +105,10 @@
   }
   el('start').addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    send(status.phase === 'playing' ? 'pause' : 'start');
+    if (status.phase !== 'playing') send('start');
   });
   // Arrow keys for anyone opening the page on a laptop.
-  const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', ArrowDown: 'down', ' ': 'drop', p: 'pause', Enter: 'start' };
+  const keys = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', ArrowDown: 'down', ' ': 'drop', Enter: 'start' };
   addEventListener('keydown', (e) => { if (keys[e.key]) { e.preventDefault(); send(keys[e.key]); } });
 
   function init() {

@@ -563,7 +563,6 @@ async function main() {
     let payload = null;
     let seq = 1;
     let overAt = 0;
-    let lastInput = 0;
     const startedAt = Date.now();
 
     const releaseLeases = async () => {
@@ -609,7 +608,6 @@ async function main() {
         game = new Tetris(width, height);
         player = client;
         phase = 'playing';
-        lastInput = performance.now();
     };
 
     const sendFrame = async () => {
@@ -629,16 +627,12 @@ async function main() {
             return;
         }
         if (ev.client !== player) return;
-        lastInput = performance.now();
         if (type === 'left') game.move(-1);
         else if (type === 'right') game.move(1);
         else if (type === 'rotate') game.rotate();
         else if (type === 'down') game.step();
         else if (type === 'drop') game.hardDrop();
-        else if (type === 'pause') {
-            game.paused = !game.paused;
-            game.events.push('pause');
-        }
+        // No pause: a game holds the matrix only while it is being played.
     };
 
     const pollEvents = async () => {
@@ -703,8 +697,6 @@ async function main() {
 
         if (phase === 'playing') {
             game.tick(now - last);
-            // A paused game left alone would hold the matrix forever.
-            if (game.paused && now - lastInput > 120_000) game.over = true;
             if (game.over) {
                 phase = 'over';
                 overAt = now;
@@ -741,9 +733,7 @@ async function main() {
             message: !config
                 ? configError
                 : phase === 'playing'
-                  ? game.paused
-                      ? 'Paused'
-                      : 'Playing'
+                  ? 'Playing'
                   : phase === 'idle'
                     ? message || 'Tap Start to play'
                     : message,
