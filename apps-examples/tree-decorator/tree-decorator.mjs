@@ -52,6 +52,8 @@ const settings = ezp.settings((s) => ({
     shape: SHAPES_OF_TREE.includes(s.shape) ? s.shape : 'tree',
     audio: cleanAudio(s.audio),
     maxDecorations: Math.round(ezp.num(s.maxDecorations, 5, 100, 40)),
+    // the tree's own idle time; 0 (the default) uses the player's idle minutes
+    idleSecs: Math.round(ezp.num(s.idleSecs, 0, 3600, 0)),
 }));
 
 const tree = new Tree();
@@ -148,7 +150,7 @@ async function step(now) {
     tree.max = c.maxDecorations;
     tree.shape = c.shape;
 
-    const idleMs = ezp.defaults.idleMinutes * 60_000;
+    const idleMs = c.idleSecs > 0 ? c.idleSecs * 1000 : ezp.defaults.idleMinutes * 60_000;
     if (lightsOn && idleMs > 0 && now - lastActivity > idleMs) lightsOn = false;
 
     // The tree's model: lit while there is something to show, released otherwise.

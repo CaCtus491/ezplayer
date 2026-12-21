@@ -34,6 +34,7 @@ Open the instance's settings page (the gear on the Apps tile) on the home networ
   flash }`; an old `audio: true` means on with the defaults.
 
 The frame rate and the idle time are the player's app defaults (Apps → Options), shown on the page.
+The "idle seconds" setting gives this app its own, shorter or longer, idle time (0 uses the player's).
 
 ## Events the page sends
 
