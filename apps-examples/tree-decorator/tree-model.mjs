@@ -199,8 +199,9 @@ export class Tree {
             id,
             shape: d.shape,
             color: d.color.toLowerCase(),
-            size: typeof d.size === 'string' && Object.hasOwn(ORNAMENT_SIZE, d.size) ? d.size : 'medium',
-            glow: ORNAMENT_GLOWS.includes(d.glow) ? d.glow : 'none',
+            // this show: every decoration is large and has no glow of its own (the show's audio makes it move)
+            size: 'large',
+            glow: 'none',
             x: clamp01(x),
             y: clamp01(y),
         };

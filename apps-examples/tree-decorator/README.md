@@ -44,6 +44,8 @@ Every event is a JSON object with a `type`; colors are `#rrggbb`, positions are 
   `snowflake`, `cane`. Sizes: `small`, `medium`, `large` (1/12, 1/8, 1/5 of the model's width). Glows:
   `none`, `steady`, `twinkle`.
 - `update`: `{ id, ...any of shape, color, size, glow }`
+- In this show's copy every decoration is `large` with glow `none` whatever the page sends (the page has
+  no size or glow buttons, and no drag tile: visitors tap the tree to hang a decoration).
 - `move`: `{ id, x, y }`
 - `remove`: `{ id }`
 - `treeColor`: `{ color }`

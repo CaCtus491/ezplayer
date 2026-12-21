@@ -35,17 +35,11 @@
   .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--bg) inset; }
   #colors { justify-content: space-between; }
 
-  #tile { flex: none; width: 60px; height: 60px; border-radius: 14px; border: 2px dashed var(--accent); background: radial-gradient(#1d3a2a, #0a1a12); display: grid; place-items: center; touch-action: none; cursor: grab; }
-  #tile svg { width: 40px; height: 40px; overflow: visible; }
   #shapes { flex: 1; gap: 6px; }
   .shape { flex: none; width: 58px; height: 60px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 10px; color: var(--dim); cursor: pointer; padding: 0; }
   .shape b { font-size: 22px; font-weight: 400; line-height: 1; }
   .shape.on { border-color: var(--accent); color: var(--text); }
 
-  .seg { display: flex; flex: 1; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .seg button { flex: 1; border: 0; background: var(--panel2); padding: 10px 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .seg button + button { border-left: 1px solid var(--line); }
-  .seg button.on { background: var(--accent); color: #1a1405; }
   .pill { flex: none; border: 2px solid var(--line); border-radius: 12px; background: var(--panel2); padding: 10px 12px; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .pill.go { border-color: var(--accent); color: var(--accent); }
 
@@ -70,8 +64,6 @@
   .ring { display: none; fill: none; stroke: #fff; }
   .glow-twinkle { animation: tw 1.6s ease-in-out infinite; }
   @keyframes tw { 50% { opacity: 0.55; } }
-  #ghost { position: fixed; left: 0; top: 0; width: 64px; height: 64px; pointer-events: none; display: none; z-index: 10; transform: translate(-50%, -50%); }
-  #ghost svg { width: 100%; height: 100%; overflow: visible; }
   body.off #dock { opacity: 0.4; pointer-events: none; }
 </style>
 </head>
@@ -96,19 +88,11 @@
 
 <div id="dock">
   <div class="row" id="colors"></div>
-  <div class="row">
-    <div id="tile" title="Drag me onto the tree"></div>
-    <div class="row scroll" id="shapes"></div>
-  </div>
-  <div class="row">
-    <div class="seg" id="sizes"></div>
-    <div class="seg" id="glows"></div>
-  </div>
+  <div class="row scroll" id="shapes"></div>
   <div class="row">
     <button class="pill go" id="done" style="display:none">&#10004; Done</button>
   </div>
 </div>
-<div id="ghost"></div>
 
 <script>
   var $ = function (id) { return document.getElementById(id); };
@@ -122,12 +106,11 @@
     ['bauble', '🔴', 'Bauble'], ['cane', '🍭', 'Cane'], ['star', '⭐', 'Star'], ['bell', '🔔', 'Bell'],
     ['present', '🎁', 'Present'], ['snowflake', '❄️', 'Snow'], ['heart', '💗', 'Heart']
   ];
-  var SIZES = [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']];
-  var GLOWS = [['none', 'No glow'], ['steady', '✨ Glow'], ['twinkle', '🌟 Twinkle']];
   var app = null; // the app SDK connection; the tree's state arrives as the app's status
 
   var game = { phase: 'off', enabled: false, treeColor: '#1f9d4a', starColor: '#ffd23a', decorations: [], max: 40, message: 'Connecting...', grid: { width: 24, height: 32, shape: 'tree' } };
-  var pick = { shape: 'present', color: '#ff2a2a', size: 'medium', glow: 'none' };
+  // every decoration is large with no glow of its own (the player makes it so too)
+  var pick = { shape: 'present', color: '#ff2a2a', size: 'large', glow: 'none' };
   var W = 24, H = 32, unit = 10; // the model's buffer, and screen pixels per model pixel
   function radius(size) { return Math.max(1, W * (SIZE[size] || SIZE.medium)) / 2; }
   // A fill-shape model is a cone whose buffer is the rectangle wrapped around it, so the phone shows the
@@ -250,19 +233,14 @@
   function buildControls() {
     buttons($('colors'), COLORS.map(function (c) { return [c]; }), 'swatch', function (b, o) { b.style.background = o[0]; b.setAttribute('aria-label', o[0]); }, 'color');
     buttons($('shapes'), SHAPES, 'shape', function (b, o) { b.innerHTML = '<b>' + o[1] + '</b>' + o[2]; }, 'shape');
-    buttons($('sizes'), SIZES, '', function (b, o) { b.textContent = o[1]; }, 'size');
-    buttons($('glows'), GLOWS, '', function (b, o) { b.textContent = o[1]; }, 'glow');
   }
 
   function renderControls() {
     document.body.className = game.phase === 'off' ? 'off' : '';
     $('dock').className = selected !== null ? 'editing' : '';
     $('done').style.display = selected !== null ? '' : 'none';
-    $('tile').innerHTML = svgOf(pick);
     mark($('colors'), pick.color);
     mark($('shapes'), pick.shape);
-    mark($('sizes'), pick.size);
-    mark($('glows'), pick.glow);
     renderPalette();
   }
 
@@ -499,10 +477,10 @@
     var b = $('banner');
     b.className = game.phase === 'off' ? 'alert' : '';
     if (game.phase === 'off') b.textContent = game.message || 'Decorate the Tree is switched off.';
-    else if (selected !== null) { b.textContent = 'Editing: change color, shape or size below, or drag it.'; b.className = 'edit'; }
+    else if (selected !== null) { b.textContent = 'Editing: pick a new color or decoration below, or drag it to move it.'; b.className = 'edit'; }
     else if (game.message) b.textContent = game.message;
     else if (n >= game.max) { b.textContent = 'The tree is full (' + game.max + '). Select one and tap its ✕ to remove it and add more.'; b.className = 'alert'; }
-    else b.textContent = n ? 'Tap the tree to add. Tap a decoration to edit it.' : 'Tap the tree to hang your first decoration!';
+    else b.textContent = n ? 'Pick a color and a decoration below, then tap the tree to hang it. Tap a decoration on the tree to change it.' : 'Pick a color and a decoration below, then tap the tree to hang it!';
   }
 
   // Drag an existing ornament; a tap without moving selects it for editing.
@@ -530,7 +508,7 @@
         if (onTree(m)) { d.x = clamp01(m.x); d.y = clamp01(m.y); send({ type: 'move', id: d.id, x: d.x, y: d.y }); }
       } else {
         selected = selected === d.id ? null : d.id;
-        if (selected !== null) pick = { shape: d.shape, color: d.color, size: d.size, glow: d.glow };
+        if (selected !== null) pick = { shape: d.shape, color: d.color, size: 'large', glow: 'none' };
         renderControls();
       }
       renderTree();
@@ -544,7 +522,7 @@
   function place(vx, vy) {
     if (game.phase === 'off') return;
     var m = fromView(vx, vy);
-    if (!onTree(m)) { $('banner').textContent = 'Drop it on the tree 🎄'; return; }
+    if (!onTree(m)) { $('banner').textContent = 'Tap on the tree to hang it 🎄'; return; }
     if (game.decorations.length >= game.max) return;
     send({ type: 'add', shape: pick.shape, color: pick.color, size: pick.size, glow: pick.glow, x: clamp01(m.x), y: clamp01(m.y) });
   }
@@ -556,31 +534,6 @@
     if (selected !== null) { selected = null; renderControls(); renderTree(); return; }
     var p = toTree(e.clientX, e.clientY);
     place(p.x, p.y);
-  });
-
-  // Drag the preview tile onto the tree.
-  var tile = $('tile'), ghost = $('ghost');
-  tile.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    tile.setPointerCapture(e.pointerId);
-    ghost.innerHTML = svgOf(pick);
-    function at(ev) { ghost.style.left = ev.clientX + 'px'; ghost.style.top = ev.clientY + 'px'; }
-    function drop() { tile.removeEventListener('pointermove', at); tile.removeEventListener('pointerup', up); tile.removeEventListener('pointercancel', drop); ghost.style.display = 'none'; }
-    function up(ev) {
-      drop();
-      var r = svgEl.getBoundingClientRect();
-      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
-        selected = null;
-        var p = toTree(ev.clientX, ev.clientY);
-        place(p.x, p.y);
-        renderControls();
-      }
-    }
-    ghost.style.display = 'block';
-    at(e);
-    tile.addEventListener('pointermove', at);
-    tile.addEventListener('pointerup', up);
-    tile.addEventListener('pointercancel', drop);
   });
 
   $('done').onclick = function () { selected = null; renderControls(); renderTree(); };
