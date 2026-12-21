@@ -170,6 +170,7 @@ export class Tree {
     decorations = [];
     nextId = 1;
     max = 40;
+    clearedAt = 0; // the settings page's last "Clear the tree" (its clearAt), so one press clears once
     /** 'tree': triangle outline with a trunk; 'fill': the whole buffer. A setting, not part of the snapshot. */
     shape = 'tree';
     /** Per ornament id, the jitter in use while shaking: { dx, dy } in -1..1 and how many frames it has shown. */
@@ -186,6 +187,7 @@ export class Tree {
                 .filter((d) => d !== null && Number.isInteger(d.id) && d.id > 0);
         }
         this.nextId = Math.max(Number(s.nextId) || 1, 1 + this.decorations.reduce((m, d) => Math.max(m, d.id), 0));
+        if (Number.isFinite(Number(s.clearedAt))) this.clearedAt = Number(s.clearedAt);
     }
 
     /** A well-formed ornament from untrusted input, or null. */
@@ -211,9 +213,10 @@ export class Tree {
     apply(data) {
         switch (data.type) {
             case 'add': {
-                if (this.decorations.length >= this.max) return false;
+                // decorations are kept in the order they were hung; a full tree drops its oldest for the new one
                 const d = this.clean(data, this.nextId);
                 if (!d) return false;
+                if (this.decorations.length >= this.max) this.decorations.splice(0, this.decorations.length - this.max + 1);
                 this.nextId = this.nextId >= MAX_ID ? 1 : this.nextId + 1;
                 this.decorations.push(d);
                 return true;
@@ -257,7 +260,7 @@ export class Tree {
     }
 
     snapshot() {
-        return { treeColor: this.color, starColor: this.starColor, decorations: this.decorations, nextId: this.nextId };
+        return { treeColor: this.color, starColor: this.starColor, decorations: this.decorations, nextId: this.nextId, clearedAt: this.clearedAt };
     }
 
     /** Whether buffer pixel (px, py) of w x h is tree, trunk or dark, for the current shape. */

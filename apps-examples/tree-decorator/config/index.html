@@ -85,6 +85,11 @@
   <button id="save">Save</button>
   <span id="note"></span>
 </div>
+<h2>Clear the tree</h2>
+<p class="hint">Removes every decoration and resets the tree and star colours. Visitors can't do this from their phones.</p>
+<div class="row">
+  <button id="clearTree">&#128465; Clear the tree</button>
+</div>
 
 <script>
   const el = (id) => document.getElementById(id);
@@ -149,6 +154,18 @@
       note('Saved. The app picks it up within a few seconds.', 'ok');
     } catch (e) { note('Save failed: ' + e.message, 'bad'); }
     el('save').disabled = false;
+  };
+
+  el('clearTree').onclick = async () => {
+    if (!confirm('Remove every decoration and reset the tree and star colours?')) return;
+    el('clearTree').disabled = true;
+    try {
+      // the app clears once for each new time saved here
+      const s = (await app.get('private', 'settings').catch(() => null)) || form();
+      await app.put('private', 'settings', { ...s, clearAt: Date.now() });
+      note('Clearing: the tree empties within a few seconds.', 'ok');
+    } catch (e) { note('Could not clear: ' + e.message, 'bad'); }
+    el('clearTree').disabled = false;
   };
 
   // The player's picker when it is there; a plain name box on a player without it.

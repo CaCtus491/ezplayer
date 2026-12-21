@@ -70,7 +70,6 @@
 <body>
 <header>
   <h1>&#127876; Decorate the tree</h1>
-  <button class="icon" id="clear" aria-label="Clear the tree" title="Clear the tree">&#128465;</button>
 </header>
 <div id="banner">Connecting...</div>
 
@@ -119,9 +118,13 @@
   var TOP = 0.15, TRUNK = 0.1;
   function isFill() { return game.grid.shape === 'fill'; }
   function viewH() { return isFill() ? H + H * TRUNK : H; }
-  function rowWidth(vy) { return isFill() ? W * (TOP + (1 - TOP) * Math.min(1, Math.max(0, vy / H))) : W; }
-  function toView(x, y) { var vy = y * H, rw = rowWidth(vy); return { x: W / 2 + (x - 0.5) * rw, y: vy, s: rw / W }; }
-  function fromView(vx, vy) { return { x: 0.5 + (vx - W / 2) / rowWidth(vy), y: vy / H }; }
+  // The picture's width: a cone's buffer is its circumference, so drawn as it is (W wide) the tree looks skinny;
+  // its base is drawn at least WIDE of its height instead. A matrix keeps its own width.
+  var WIDE = 0.6;
+  function VW() { return isFill() ? Math.max(W, H * WIDE) : W; }
+  function rowWidth(vy) { return isFill() ? VW() * (TOP + (1 - TOP) * Math.min(1, Math.max(0, vy / H))) : W; }
+  function toView(x, y) { var vy = y * H, rw = rowWidth(vy); return { x: VW() / 2 + (x - 0.5) * rw, y: vy, s: rw / VW() }; }
+  function fromView(vx, vy) { return { x: 0.5 + (vx - VW() / 2) / rowWidth(vy), y: vy / H }; }
   function clamp01(v) { return Math.min(1, Math.max(0, v)); }
   var selected = null; // id of the ornament being edited, if any
   var dragging = false;
@@ -342,13 +345,14 @@
   // Fit the view into the stage, keeping model pixels square.
   function layout() {
     var st = $('stage').getBoundingClientRect(), vh = viewH();
-    unit = Math.max(0.1, Math.min((st.width - 16) / W, (st.height - 16) / vh));
-    var bw = W * unit, bh = vh * unit, box = $('box');
+    var vw = VW();
+    unit = Math.max(0.1, Math.min((st.width - 16) / vw, (st.height - 16) / vh));
+    var bw = vw * unit, bh = vh * unit, box = $('box');
     box.style.width = bw + 'px'; box.style.height = bh + 'px';
     box.style.left = (st.width - bw) / 2 + 'px'; box.style.top = (st.height - bh) / 2 + 'px';
-    svgEl.setAttribute('viewBox', '0 0 ' + W + ' ' + vh);
+    svgEl.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
     var shape = $('treeShape');
-    if (isFill()) shape.setAttribute('points', (W / 2 - rowWidth(0) / 2) + ',0 ' + (W / 2 + rowWidth(0) / 2) + ',0 ' + W + ',' + H + ' 0,' + H);
+    if (isFill()) shape.setAttribute('points', (vw / 2 - rowWidth(0) / 2) + ',0 ' + (vw / 2 + rowWidth(0) / 2) + ',0 ' + vw + ',' + H + ' 0,' + H);
     else shape.setAttribute('points', (W / 2) + ',' + (H * 0.1) + ' ' + (W * 0.9) + ',' + (H * 0.875) + ' ' + (W * 0.1) + ',' + (H * 0.875));
     drawn = '';
     drawPixels();
@@ -379,17 +383,18 @@
     }
     sctx.putImageData(img, 0, 0);
     // Each buffer row goes to the view at its own width; whole screen pixels, no smoothing, so pixels stay crisp.
-    pix.width = Math.round(W * unit); pix.height = Math.round(viewH() * unit);
+    var vw = VW();
+    pix.width = Math.round(vw * unit); pix.height = Math.round(viewH() * unit);
     var ctx = pix.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     for (var r = 0; r < H; r++) {
-      var rw = rowWidth(r + 0.5), x0 = Math.round((W - rw) / 2 * unit), x1 = Math.round((W + rw) / 2 * unit);
+      var rw = rowWidth(r + 0.5), x0 = Math.round((vw - rw) / 2 * unit), x1 = Math.round((vw + rw) / 2 * unit);
       var y0 = Math.round(r * unit), y1 = Math.round((r + 1) * unit);
       ctx.drawImage(src, 0, r, W, 1, x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0));
     }
     if (isFill()) { // the trunk is only on the phone; the model ends at its last row
       ctx.fillStyle = '#603818';
-      ctx.fillRect(Math.round(W * 0.42 * unit), Math.round(H * unit), Math.round(W * 0.16 * unit), Math.round(H * TRUNK * unit));
+      ctx.fillRect(Math.round(vw * 0.44 * unit), Math.round(H * unit), Math.round(vw * 0.12 * unit), Math.round(H * TRUNK * unit));
     }
   }
   // The star on top of the tree: always there, the same one the player paints.
@@ -479,7 +484,7 @@
     if (game.phase === 'off') b.textContent = game.message || 'Decorate the Tree is switched off.';
     else if (selected !== null) { b.textContent = 'Editing: pick a new colour or decoration below, or drag it to move it.'; b.className = 'edit'; }
     else if (game.message) b.textContent = game.message;
-    else if (n >= game.max) { b.textContent = 'The tree is full (' + game.max + '). Select one and tap its ✕ to remove it and add more.'; b.className = 'alert'; }
+    else if (n >= game.max) b.textContent = 'The tree is full: a new decoration replaces the oldest one. Pick a colour and a decoration, then tap the tree.';
     else b.textContent = n ? 'Pick a colour and a decoration below, then tap the tree to hang it. Tap a decoration on the tree to change it.' : 'Pick a colour and a decoration below, then tap the tree to hang it!';
   }
 
@@ -495,7 +500,7 @@
       var p = toTree(ev.clientX, ev.clientY);
       if (!moved && Math.hypot(p.x - start.x, p.y - start.y) * unit < 5) return;
       moved = true;
-      pos = { x: Math.min(W, Math.max(0, from.x + p.x - start.x)), y: Math.min(viewH(), Math.max(0, from.y + p.y - start.y)) };
+      pos = { x: Math.min(VW(), Math.max(0, from.x + p.x - start.x)), y: Math.min(viewH(), Math.max(0, from.y + p.y - start.y)) };
       g.setAttribute('transform', 'translate(' + pos.x + ' ' + pos.y + ')');
     }
     function up() {
@@ -523,7 +528,6 @@
     if (game.phase === 'off') return;
     var m = fromView(vx, vy);
     if (!onTree(m)) { $('banner').textContent = 'Tap on the tree to hang it 🎄'; return; }
-    if (game.decorations.length >= game.max) return;
     send({ type: 'add', shape: pick.shape, color: pick.color, size: pick.size, glow: pick.glow, x: clamp01(m.x), y: clamp01(m.y) });
   }
 
@@ -537,9 +541,7 @@
   });
 
   $('done').onclick = function () { selected = null; renderControls(); renderTree(); };
-  $('clear').onclick = function () {
-    if (confirm('Remove every decoration and reset the tree and star colours?')) { selected = null; send({ type: 'clear' }); renderControls(); }
-  };
+
 
   buildControls();
   layout();

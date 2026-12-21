@@ -54,6 +54,8 @@ const settings = ezp.settings((s) => ({
     maxDecorations: Math.round(ezp.num(s.maxDecorations, 5, 100, 40)),
     // the tree's own idle time; 0 (the default) uses the player's idle minutes
     idleSecs: Math.round(ezp.num(s.idleSecs, 0, 3600, 0)),
+    // "Clear the tree" on the settings page (visitors can't): a new time here clears it once
+    clearAt: Math.max(0, Number(s.clearAt) || 0),
 }));
 
 const tree = new Tree();
@@ -150,6 +152,12 @@ async function step(now) {
     tree.max = c.maxDecorations;
     tree.shape = c.shape;
 
+    if (c.clearAt && c.clearAt !== tree.clearedAt) {
+        tree.clearedAt = c.clearAt;
+        if (tree.apply({ type: 'clear' })) console.log('Cleared from the settings page');
+        dirty = true;
+    }
+
     const idleMs = c.idleSecs > 0 ? c.idleSecs * 1000 : ezp.defaults.idleMinutes * 60_000;
     if (lightsOn && idleMs > 0 && now - lastActivity > idleMs) lightsOn = false;
 
@@ -240,7 +248,8 @@ await settings.start();
 settings.onChange(() => void refreshGrid());
 await refreshGrid();
 ezp.events((ev) => {
-    if (configured() && ev.data && typeof ev.data === 'object' && tree.apply(ev.data)) {
+    // a visitor's phone can't clear the tree: that is on the settings page now
+    if (configured() && ev.data && typeof ev.data === 'object' && ev.data.type !== 'clear' && tree.apply(ev.data)) {
         lightsOn = true;
         lastActivity = Date.now();
         dirty = true;
